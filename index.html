@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Godot Lite — 2D editor</title>
+<style>
+:root{color-scheme:dark;--bg:#111216;--panel:#191b20;--line:#30333b;--muted:#9298a5;--text:#edf0f4;--lime:#b9f477;--red:#ff7777}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:13px Inter,system-ui,sans-serif}button,input{font:inherit}button{background:#242730;color:inherit;border:1px solid var(--line);border-radius:7px;padding:8px 11px;cursor:pointer}button:hover{border-color:#747b89}.top{height:54px;display:flex;align-items:center;padding:0 18px;border-bottom:1px solid var(--line);gap:12px}.logo{font-weight:750;font-size:15px}.badge{display:inline-grid;place-items:center;background:var(--lime);color:#161a12;width:23px;height:23px;border-radius:6px;margin-right:8px}.muted{color:var(--muted)}.grow{flex:1}.play{background:var(--lime);color:#171b12;border-color:var(--lime);font-weight:700;min-width:82px}.play.stop{background:#352820;color:#ffc18b;border-color:#79553c}.app{height:calc(100vh - 54px);display:grid;grid-template-columns:205px minmax(320px,1fr) 270px}.side,.inspect{background:var(--panel);padding:16px 12px;overflow:auto}.side{border-right:1px solid var(--line)}.inspect{border-left:1px solid var(--line)}.label{font-size:10px;letter-spacing:1.2px;color:var(--muted);font-weight:750;margin:4px 7px 12px}.tool{width:100%;display:flex;gap:10px;align-items:center;text-align:left;background:transparent;border-color:transparent;margin:3px 0;padding:9px}.tool.active{background:#293222;border-color:#4b6139;color:var(--lime)}.ico{width:28px;height:28px;display:grid;place-items:center;border-radius:7px;background:#2a2d35;font-size:16px}.tool small{display:block;color:var(--muted);font-size:10px}.rule{height:1px;background:var(--line);margin:17px 4px}.hint,.empty{color:var(--muted);font-size:11px;line-height:1.65;padding:0 7px}.center{display:flex;flex-direction:column;min-width:0}.bar,.foot{height:39px;display:flex;align-items:center;padding:0 15px;border-bottom:1px solid var(--line);font-size:10px;letter-spacing:.7px;color:var(--muted)}.foot{height:32px;border:0;border-top:1px solid var(--line);gap:18px;letter-spacing:0}.viewport{flex:1;display:grid;place-items:center;overflow:auto;padding:20px;background-image:radial-gradient(#2a2d35 1px,transparent 1px);background-size:18px 18px}.canvas-wrap{border:1px solid #444955;box-shadow:0 20px 60px #0008}canvas{display:block;width:min(768px,100%);height:auto;background:#171a20;touch-action:none}.node{border:1px solid var(--line);border-radius:8px;background:#20232a;margin:9px 0;overflow:hidden}.node h4{margin:0;padding:10px;border-bottom:1px solid var(--line);font-size:11px}.node p{margin:9px 10px;color:#b8bfca;font-size:11px}.dot{display:inline-block;width:7px;height:7px;background:var(--lime);border-radius:50%;margin-right:8px}.field{margin:12px 0}.field label{display:block;color:var(--muted);font-size:10px;margin-bottom:5px}.field input{width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;background:#111318;color:var(--text)}.danger{width:100%;color:#ff9292}.keys{margin-left:auto}@media(max-width:850px){.app{grid-template-columns:160px minmax(300px,1fr)}.inspect{display:none}}@media(max-width:560px){body{overflow:auto}.app{height:auto;min-height:calc(100vh - 54px);display:flex;flex-direction:column}.side{display:flex;overflow:auto;border:0;border-bottom:1px solid var(--line);padding:7px;gap:4px}.side .label,.side .rule,.side .hint,#clear{display:none}.tool{min-width:105px;width:auto}.center{min-height:560px}}
+</style>
+</head>
+<body>
+<header class="top"><div class="logo"><span class="badge">G</span>godot lite</div><span class="muted">/</span><span class="muted">untitled-scene</span><span class="grow"></span><span id="state" class="muted">● EDITOR</span><button id="play" class="play">▶ Play</button></header>
+<div class="app">
+<aside class="side"><div class="label">DRAW TOOLS</div>
+<button class="tool active" data-tool="select"><span class="ico">⌖</span><span>Select<small>Inspect nodes</small></span></button>
+<button class="tool" data-tool="player"><span class="ico">◧</span><span>Player<small>Move + jump</small></span></button>
+<button class="tool" data-tool="block"><span class="ico">▦</span><span>Solid block<small>Static collider</small></span></button>
+<button class="tool" data-tool="spike"><span class="ico">▲</span><span>Spike<small>Touch hazard</small></span></button>
+<div class="rule"></div><div class="label">SCENE</div><p class="hint">Choose a tool, then click an empty grid cell to place it. Select a node to inspect its visual script. Right-click to erase.</p><div class="rule"></div><button id="clear" style="width:100%">Clear stage</button></aside>
+<main class="center"><div class="bar">2D VIEWPORT &nbsp; / &nbsp; 24 × 14</div><div class="viewport"><div class="canvas-wrap"><canvas id="stage" width="768" height="448"></canvas></div></div><div class="foot">SCENE <b>Root2D</b> &nbsp; GRID <b>32 px</b><span class="keys">WASD / ← → · Space jump</span></div></main>
+<aside class="inspect"><div class="label">INSPECTOR</div><div id="inspector" class="empty">Nothing selected.<br><br>Place an element or select one on the stage.</div><div class="rule"></div><div class="label">VISUAL SCRIPT</div><div id="graph" class="empty">Select an element to see its behaviour graph.</div></aside>
+</div>
+<script>
+(()=>{
+const c=document.querySelector('#stage'),g=c.getContext('2d'),S=32,W=24,H=14;
+let items=[],tool='select',selected=null,playing=false,actor=null,raf=0,last=0;
+const $=s=>document.querySelector(s),keys={};
+const types={player:['Player','CharacterBody2D · platform character',[['Input: Left / Right','Set horizontal velocity'],['Jump pressed + grounded','Apply jump impulse'],['Gravity + collision','Move and slide']]],block:['Solid Block','StaticBody2D · solid collider',[['Physics body','Solid collision'],['Body contact','Block movement']]],spike:['Spike','Area2D · hazard trigger',[['Area entered','Check overlapping body'],['If Player','Destroy player']]]};
+function choose(t){tool=t;document.querySelectorAll('.tool').forEach(b=>b.classList.toggle('active',b.dataset.tool===t))}
+document.querySelectorAll('.tool').forEach(b=>b.onclick=()=>choose(b.dataset.tool));
+function pick(x,y){return items.find(o=>x>=o.x&&x<o.x+1&&y>=o.y&&y<o.y+1)}
+function add(t,x,y){if(t==='player'&&items.some(o=>o.t==='player'))return select(items.find(o=>o.t==='player'));const o={t,x,y};items.push(o);select(o);paint()}
+function select(o){selected=o;inspector();paint()}
+function erase(o){items=items.filter(v=>v!==o);if(selected===o)select(null);else paint()}
+function inspector(){const box=$('#inspector'),graph=$('#graph');if(!selected){box.className='empty';box.innerHTML='Nothing selected.<br><br>Place an element or select one on the stage.';graph.className='empty';graph.textContent='Select an element to see its behaviour graph.';return}
+const [name,desc,steps]=types[selected.t];box.className='';box.innerHTML='<div class="node"><h4><span class="dot"></span>'+name+'</h4><p>'+desc+'</p></div><div class="field"><label>GRID POSITION · X / Y</label><div style="display:flex;gap:7px"><input id="px" type="number" min="0" max="23" value="'+selected.x+'"><input id="py" type="number" min="0" max="13" value="'+selected.y+'"></div></div><button id="del" class="danger">Delete node</button>';
+['px','py'].forEach((id,i)=>$('#'+id).onchange=e=>{selected[i?'y':'x']=Math.max(0,Math.min(i?13:23,+e.target.value));paint()});$('#del').onclick=()=>erase(selected);
+graph.className='';graph.innerHTML=steps.map((s,i)=>'<div class="node"><h4><span class="dot" style="background:'+(i===steps.length-1?'#ff8b79':'#91a5ef')+'"></span>'+s[0]+'</h4><p>↓ &nbsp; '+s[1]+'</p></div>').join('')}
+function paint(){g.clearRect(0,0,c.width,c.height);g.fillStyle='#171a20';g.fillRect(0,0,768,448);g.strokeStyle='#292d35';for(let x=0;x<=W;x++){g.beginPath();g.moveTo(x*S+.5,0);g.lineTo(x*S+.5,448);g.stroke()}for(let y=0;y<=H;y++){g.beginPath();g.moveTo(0,y*S+.5);g.lineTo(768,y*S+.5);g.stroke()}
+items.forEach(o=>{let x=o.x*S,y=o.y*S;if(o.t==='block'){g.fillStyle='#788496';g.fillRect(x+2,y+2,28,28);g.fillStyle='#aab4c3';g.fillRect(x+2,y+2,28,5)}if(o.t==='player'){g.fillStyle='#b9f477';g.fillRect(x+6,y+4,20,25);g.fillStyle='#27351b';g.fillRect(x+19,y+10,3,3)}if(o.t==='spike'){g.fillStyle='#f07878';g.beginPath();g.moveTo(x+16,y+3);g.lineTo(x+30,y+29);g.lineTo(x+2,y+29);g.fill()}if(o===selected){g.strokeStyle='#b9f477';g.lineWidth=2;g.setLineDash([4,3]);g.strokeRect(x+1,y+1,30,30);g.setLineDash([])}});
+if(playing&&actor?.alive){g.fillStyle='#b9f477';g.fillRect(actor.x,actor.y,20,25);g.fillStyle='#27351b';g.fillRect(actor.x+13,actor.y+6,3,3)}}
+function cell(e){let r=c.getBoundingClientRect();return{x:Math.floor((e.clientX-r.left)*c.width/r.width/S),y:Math.floor((e.clientY-r.top)*c.height/r.height/S)}}
+c.onpointerdown=e=>{if(playing)return;let p=cell(e),hit=pick(p.x,p.y);if(e.button===2){if(hit)erase(hit);return}if(tool==='select')select(hit);else if(!hit)add(tool,p.x,p.y)};
+c.oncontextmenu=e=>e.preventDefault();
+$('#clear').onclick=()=>{if(!playing){items=[];select(null);paint()}};
+function start(){if(playing)return;let p=items.find(o=>o.t==='player');if(!p){add('player',2,10);p=items.find(o=>o.t==='player')}playing=true;actor={x:p.x*S+6,y:p.y*S+3,vx:0,vy:0,ground:false,alive:true};last=performance.now();$('#play').textContent='■ Stop';$('#play').classList.add('stop');$('#state').textContent='● RUNNING';$('#state').style.color='#ffc18b';choose('select');loop()}
+function stop(){playing=false;cancelAnimationFrame(raf);actor=null;$('#play').textContent='▶ Play';$('#play').classList.remove('stop');$('#state').textContent='● EDITOR';$('#state').style.color='';paint()}
+function loop(t){if(!playing)return;let dt=Math.min((t-last)/1000,.033);last=t;step(dt);paint();raf=requestAnimationFrame(loop)}
+function step(dt){let p=actor;if(!p?.alive)return;p.vx=((keys.ArrowRight||keys.KeyD)?1:0)-((keys.ArrowLeft||keys.KeyA)?1:0);p.vx*=185;if((keys.Space||keys.ArrowUp||keys.KeyW)&&p.ground){p.vy=-395;p.ground=false}p.vy=Math.min(650,p.vy+950*dt);
+let nx=p.x+p.vx*dt,ny=p.y+p.vy*dt,solids=items.filter(o=>o.t==='block');
+for(let o of solids){let bx=o.x*S+2,by=o.y*S+2;if(nx<bx+28&&nx+20>bx&&p.y<by+28&&p.y+25>by){if(p.vx>0)nx=bx-20;if(p.vx<0)nx=bx+28}}
+p.x=Math.max(0,Math.min(748,nx));p.ground=false;
+for(let o of solids){let bx=o.x*S+2,by=o.y*S+2;if(p.x<bx+28&&p.x+20>bx&&ny<by+28&&ny+25>by){if(p.vy>=0){ny=by-25;p.vy=0;p.ground=true}else{ny=by+28;p.vy=0}}}
+p.y=ny;if(p.y>448){p.alive=false;$('#state').textContent='● PLAYER FELL · STOP TO RESET'}
+for(let o of items.filter(o=>o.t==='spike')){let bx=o.x*S+3,by=o.y*S+5;if(p.x<bx+26&&p.x+20>bx&&p.y<by+24&&p.y+25>by){p.alive=false;$('#state').textContent='● PLAYER DESTROYED · STOP TO RESET'}}}
+$('#play').onclick=()=>playing?stop():start();
+addEventListener('keydown',e=>{keys[e.code]=true;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='Space'&&!playing)start()});addEventListener('keyup',e=>keys[e.code]=false);
+paint();select(null);
+})();
+</script>
+</body></html>
