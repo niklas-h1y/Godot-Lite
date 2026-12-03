@@ -75,14 +75,15 @@ c.oncontextmenu=e=>e.preventDefault();$('#clear').onclick=()=>{if(!running){obje
 function start(){if(running)return;let p=objects.find(o=>o.type==='player');if(!p){add('player',2,10);p=objects.find(o=>o.type==='player')}selectedRuntimeGraph=p.graph.map(n=>({...n}));running=true;actor={x:p.x*S+6,y:p.y*S+3,vx:0,vy:0,ground:false,alive:true};last=performance.now();$('#play').textContent='■ Stop';$('#play').classList.add('stop');$('#state').textContent='● RUNNING';$('#state').style.color='#ffc18b';choose('select');loop()}
 function stop(){running=false;cancelAnimationFrame(raf);actor=null;selectedRuntimeGraph=null;$('#play').textContent='▶ Play';$('#play').classList.remove('stop');$('#state').textContent='● EDITOR';$('#state').style.color='';paint()}
 function loop(t){if(!running)return;let dt=Math.min((t-last)/1000,.033);last=t;step(dt);paint();raf=requestAnimationFrame(loop)}
-function step(dt){let p=actor;if(!p?.alive)return;let graph=selectedRuntimeGraph||[],value=(type,fallback)=>{let n=graph.find(q=>q.type===type);return n&&Number.isFinite(+n.value)?+n.value:fallback};
-p.vx=((keys.ArrowRight||keys.KeyD)?1:0)-((keys.ArrowLeft||keys.KeyA)?1:0);p.vx*=value('move',185);if((keys.Space||keys.ArrowUp||keys.KeyW)&&p.ground){p.vy=-value('jump',395);p.ground=false}p.vy=Math.min(800,p.vy+value('gravity',950)*dt);
+function step(dt){let p=actor;if(!p?.alive)return;let graph=selectedRuntimeGraph||[],reachable=(nodes,start)=>{let seen=new Set(),queue=nodes.filter(n=>n.type===start).map(n=>n.id);while(queue.length){let id=queue.shift();if(seen.has(id))continue;seen.add(id);let n=nodes.find(q=>q.id===id);if(n)queue.push(...n.connections)}return seen},active=reachable(graph,'input'),value=(type,fallback)=>{let n=graph.find(q=>q.type===type&&active.has(q.id));return n&&Number.isFinite(+n.value)?+n.value:fallback};
+let moveNode=graph.find(n=>n.type==='move'&&active.has(n.id)),jumpNode=graph.find(n=>n.type==='jump'&&active.has(n.id)),gravityNode=graph.find(n=>n.type==='gravity'&&active.has(n.id));
+p.vx=moveNode?(((keys.ArrowRight||keys.KeyD)?1:0)-((keys.ArrowLeft||keys.KeyA)?1:0))*value('move',185):0;if((keys.Space||keys.ArrowUp||keys.KeyW)&&p.ground&&jumpNode){p.vy=-value('jump',395);p.ground=false}p.vy=Math.min(800,p.vy+(gravityNode?value('gravity',950):0)*dt);
 let nx=p.x+p.vx*dt,ny=p.y+p.vy*dt,solids=objects.filter(o=>o.type==='block');
 for(let o of solids){let bx=o.x*S+2,by=o.y*S+2;if(nx<bx+28&&nx+20>bx&&p.y<by+28&&p.y+25>by){if(p.vx>0)nx=bx-20;if(p.vx<0)nx=bx+28}}
 p.x=Math.max(0,Math.min(748,nx));p.ground=false;
 for(let o of solids){let bx=o.x*S+2,by=o.y*S+2;if(p.x<bx+28&&p.x+20>bx&&ny<by+28&&ny+25>by){if(p.vy>=0){ny=by-25;p.vy=0;p.ground=true}else{ny=by+28;p.vy=0}}}
 p.y=ny;if(p.y>448){p.alive=false;$('#state').textContent='● PLAYER FELL · STOP TO RESET'}
-for(let o of objects.filter(o=>o.type==='spike')){let bx=o.x*S+3,by=o.y*S+5;if(p.x<bx+26&&p.x+20>bx&&p.y<by+24&&p.y+25>by){p.alive=false;$('#state').textContent='● PLAYER DESTROYED · STOP TO RESET'}}}
+for(let o of objects.filter(o=>o.type==='spike')){let bx=o.x*S+3,by=o.y*S+5,chain=reachable(o.graph,'entered'),canDestroy=o.graph.some(n=>n.type==='destroy'&&chain.has(n.id));if(canDestroy&&p.x<bx+26&&p.x+20>bx&&p.y<by+24&&p.y+25>by){p.alive=false;$('#state').textContent='● PLAYER DESTROYED · STOP TO RESET'}}}
 $('#play').onclick=()=>running?stop():start();$('#openGraph').onclick=()=>$('#right').classList.toggle('open');
 addEventListener('keydown',e=>{keys[e.code]=true;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='Space'&&!running)start()});addEventListener('keyup',e=>keys[e.code]=false);
 paint();select(null);
